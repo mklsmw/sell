@@ -95,15 +95,6 @@
         text-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
         font-weight: bold;
       }
-      /* เอฟเฟค Sunset Synthwave สำหรับวันที่ซ้ำกัน (เช่น 01/01, 10/10) */
-      .sunset-synthwave {
-        background: linear-gradient(180deg, #fde047 0%, #fb7185 50%, #9333ea 100%);
-        -webkit-background-clip: text;
-        color: transparent;
-        filter: drop-shadow(0 0 10px rgba(251, 113, 133, 0.8));
-        font-weight: 700;
-        display: inline-block;
-      }
       /* สไตล์สำหรับแถบแนะนำการเลื่อนตาราง (Scroll Hint) พร้อมแอนิเมชันลูกศร */
       .scroll-hint {
         display: flex;
@@ -613,20 +604,6 @@
           scrollLegend: "5",
           status: "",
         },
-        {
-          name: "ฟินิกลม",
-          price: "200",
-          hive: "ยังไม่ตั้ง Hive",
-          scroll11: "-",
-          scroll12: "280-300",
-          scrollLegendAll: "-",
-          scrollLD: "-",
-          scrollLegend12: "3",
-          scrollDark12: "-",
-          scrollOrange: "200-280",
-          scrollLegend: "8",
-          status: "",
-        },
       ];
 
       let currentTab = "asia_1ld";
@@ -850,23 +827,6 @@
         } else if (currentTab === "teshar_scroll" && sheetTesharLoaded) {
           renderAll();
         }
-      }
-
-      // ฟังก์ชันตรวจสอบว่า วันที่กับเดือนตรงกันหรือไม่ (เช่น 01/01, 10/10)
-      function isMatchingDayMonth(dateStr) {
-        if (!dateStr) return false;
-        let cleanStr = String(dateStr).trim();
-        // รองรับรูปแบบ DD/MM หรือ DD/MM/YYYY
-        const parts = cleanStr.split("/");
-        if (parts.length >= 2) {
-          let day = parts[0].trim();
-          let month = parts[1].trim();
-          // แปลงเป็นตัวเลขเทียบกัน เพื่อรองรับกรณีพิมพ์ 1/1 หรือ 01/01
-          if (parseInt(day, 10) === parseInt(month, 10) && !isNaN(parseInt(day, 10))) {
-            return true;
-          }
-        }
-        return false;
       }
 
       function parseDateFormats(value) {
@@ -1199,6 +1159,10 @@
             item["full_date"] = "-";
           }
 
+          if (item["hive"] && item["hive"].includes("ตั้ง")) {
+            item["hive"] = "ตั้ง HIVE แล้ว";
+          }
+
           let statusLabel = "";
           if (rows[i].c[nameIdx + 6] || rows[i].c[7]) {
             let targetCell = rows[i].c[nameIdx + 6] || rows[i].c[7];
@@ -1217,7 +1181,6 @@
 
       function sortStoreData(dataList) {
         return dataList.sort((a, b) => {
-          // หากผู้ใช้คลิกเลือกเรียงตามหัวคอลัมน์เอง ให้เรียงตามคอลัมน์นั้นเป็นหลักก่อน
           if (sortKey) {
             let valA = a[sortKey] || "";
             let valB = b[sortKey] || "";
@@ -1247,6 +1210,22 @@
               }
             }
 
+            if (sortKey === "date" && currentTab === "asia_dong_notset") {
+              valA = a["date"] || "";
+              valB = b["date"] || "";
+            }
+
+            if (
+              sortKey === "hive" &&
+              (currentTab === "asia_dong" || currentTab === "asia_dong_notset")
+            ) {
+              const numA =
+                parseFloat(String(valA).replace(/[^0-9.]/g, "")) || 0;
+              const numB =
+                parseFloat(String(valB).replace(/[^0-9.]/g, "")) || 0;
+              return sortDirection === "asc" ? numA - numB : numB - numA;
+            }
+
             let numA = parseFloat(String(valA).replace(/[^0-9.]/g, "")) || 0;
             let numB = parseFloat(String(valB).replace(/[^0-9.]/g, "")) || 0;
 
@@ -1257,32 +1236,7 @@
               ? String(valA).localeCompare(String(valB))
               : String(valB).localeCompare(String(valA));
           }
-
-          // ลำดับการเรียงหลักเริ่มต้น: 
-          // 1. วันที่สร้างไอดี/จำนวนวัน (Date / Days) มากไปน้อย (วันที่มากอยู่ด้านบนเสมอ)
-          // 2. ราคา (Price) มากไปน้อย
-          const dtA = parseToDateObj(a["full_date"] || a["raw_date"] || a["date"]);
-          const dtB = parseToDateObj(b["full_date"] || b["raw_date"] || b["date"]);
-          const timeA = dtA ? dtA.getTime() : 0;
-          const timeB = dtB ? dtB.getTime() : 0;
-
-          if (timeB !== timeA) {
-            return timeB - timeA; // วันที่ มากไปน้อย (อยู่ด้านบนเสมอ)
-          }
-
-          // ถ้าไม่มีค่า Date หรือ Date เท่ากัน ให้เปรียบเทียบจากคอลัมน์ Days (จำนวนวัน)
-          let daysA = parseFloat(String(a["days"] || "").replace(/[^0-9.]/g, "")) || 0;
-          let daysB = parseFloat(String(b["days"] || "").replace(/[^0-9.]/g, "")) || 0;
-
-          if (daysB !== daysA) {
-            return daysB - daysA; // จำนวนวัน มากไปน้อย
-          }
-
-          // ถ้ารูปร่างวัน/วันที่เท่ากัน ให้เรียงตาม ราคา มากไปน้อย
-          let priceA = parseFloat(String(a["price"] || "").replace(/[^0-9.]/g, "")) || 0;
-          let priceB = parseFloat(String(b["price"] || "").replace(/[^0-9.]/g, "")) || 0;
-
-          return priceB - priceA; // ราคา มากไปน้อย
+          return 0;
         });
       }
 
@@ -1707,7 +1661,7 @@
           const imgUrl = imgMap["สกอ 12 ปี"] || "";
           if (imgUrl) {
             return `
-              <div class="flex items-center gap-3 justify-start">
+              <div class="flex items-center gap-3">
                 <div class="inline-block align-middle bg-darkBg/50 rounded-lg border border-purple-500/20 w-12 h-12 overflow-hidden shadow-md ${isSold ? "opacity-40" : ""}">
                   <img src="${imgUrl}" class="w-full h-full object-cover rounded-md">
                 </div>
@@ -1715,15 +1669,6 @@
               </div>
             `;
           }
-        }
-
-        // กรณีคำว่า "ตั้งแล้ว" และมีรายละเอียดต่อท้าย หรืออยู่ในวงเล็บ (...) ให้ดึงมาแสดงด้วย
-        if (hiveText.includes("ตั้งแล้ว")) {
-          let extraText = hiveText.replace(/ตั้งแล้ว/g, "").trim();
-          if (extraText) {
-            return `<span class="${isSold ? "text-gray-500 line-through" : "glow-yellow"}">ตั้งแล้ว <span class="text-cyan-400 font-normal">${extraText}</span></span>`;
-          }
-          return `<span class="${isSold ? "text-gray-500 line-through" : "glow-yellow"}">ตั้ง HIVE แล้ว</span>`;
         }
 
         return `<span class="${isSold ? "text-gray-500 line-through" : "glow-yellow"}">${hiveText}</span>`;
@@ -1769,7 +1714,7 @@
         }
 
         if (itemsHtml.length > 0) {
-          return `<div class="flex items-center gap-3 justify-start">${itemsHtml.join('')}</div>`;
+          return `<div class="flex items-center gap-3">${itemsHtml.join('<span class="text-gray-400 font-bold text-lg">/</span>')}</div>`;
         }
 
         return `<span class="${isSold ? "text-gray-500 line-through" : "glow-yellow"}">${scrollText}</span>`;
@@ -1938,21 +1883,11 @@
             const tdPaddingClass = isTeshar
               ? "p-4 min-w-[72px]"
               : "px-2 py-3 w-auto";
-            td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-left`;
+            td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-center`;
 
             let rawVal = item[key];
 
-            if (key === "date") {
-              td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-center`;
-              let displayDate = rawVal !== null && rawVal !== undefined ? rawVal : "";
-              // ตรวจสอบว่าวันที่และเดือนตรงกันหรือไม่ เพื่อใส่เอฟเฟค sunset-synthwave
-              if (isMatchingDayMonth(displayDate)) {
-                td.innerHTML = `<span class="sunset-synthwave">${displayDate}</span>`;
-              } else {
-                td.innerText = displayDate;
-              }
-            } else if (key === "price") {
-              td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-center`;
+            if (key === "price") {
               if (isPriceSold) {
                 td.innerHTML = `<span class="text-sold-red">ออกแล้ว</span>`;
               } else if (isPriceEmpty) {
@@ -1967,7 +1902,6 @@
             ) {
               td.innerHTML = formatScrollDisplay(rawVal, isSold);
             } else if (key === "hive") {
-              td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-center`;
               if (currentTab === "teshar_scroll") {
                 const hiveVal = rawVal ? String(rawVal).trim() : "";
                 if (hiveVal.includes("ยังไม่ตั้ง")) {
@@ -1991,8 +1925,6 @@
                   hiveVal.toLowerCase().includes("ยังไม่ตั้ง hive")
                 ) {
                   td.innerHTML = `<span class="${isSold ? "text-gray-500" : "glow-green"}">ยังไม่ตั้ง HIVE</span>`;
-                } else if (hiveVal.includes("ตั้งแล้ว")) {
-                  td.innerHTML = formatHiveWithScrollIcon(hiveVal, isSold);
                 } else if (hiveVal.includes("ตั้ง")) {
                   td.innerHTML = `<span class="${isSold ? "text-gray-500" : "glow-yellow"}">ตั้ง HIVE แล้ว</span>`;
                 } else {
@@ -2000,7 +1932,6 @@
                 }
               }
             } else if (key === "pic" || key === "pic2") {
-              td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-center`;
               let displayUrl = "";
 
               if (currentTab === "teshar_scroll") {
@@ -2063,7 +1994,6 @@
               key === "scrollOrange" ||
               key === "scrollLegend"
             ) {
-              td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-center`;
               const valText = item[key] || "-";
               if (valText !== "-") {
                 td.innerHTML = `<span class="font-bold font-game text-amber-400 text-base">${valText}</span>`;
@@ -2071,7 +2001,6 @@
                 td.innerHTML = `<span class="text-gray-600">${valText}</span>`;
               }
             } else if (key === "days") {
-              td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-center`;
               const displayDays =
                 rawVal !== null &&
                 rawVal !== undefined &&
@@ -2080,7 +2009,6 @@
                   : "-";
               td.innerHTML = `<span class="font-game font-semibold text-purple-300">${displayDays}</span>`;
             } else {
-              td.className = `${tdPaddingClass} text-sm ${isSold ? "text-gray-500 line-through" : "text-gray-200"} whitespace-nowrap text-center`;
               if (
                 key === "name" &&
                 currentTab === "asia_1ld" &&
@@ -2179,8 +2107,6 @@
         } else {
           if (hVal === "" || hVal.toLowerCase().includes("ยังไม่ตั้ง")) {
             hiveModalHTML = `<span class="${isSold ? "text-gray-500" : "glow-green"}">ยังไม่ตั้ง HIVE</span>`;
-          } else if (hVal.includes("ตั้งแล้ว")) {
-            hiveModalHTML = formatHiveWithScrollIcon(hVal, isSold);
           } else if (hVal.includes("ตั้ง")) {
             hiveModalHTML = `<span class="${isSold ? "text-gray-500" : "glow-yellow"}">ตั้ง HIVE แล้ว</span>`;
           } else {
@@ -2303,12 +2229,6 @@
             valName2 = item.name || "-";
           }
 
-          // จัดรูปแบบแสดงผลวันที่ใน Modal ให้ตรวจสอบเอฟเฟค sunset-synthwave เช่นเดียวกัน
-          let rawDateDisplay = item.full_date || item.date || "-";
-          let modalDateHTML = isMatchingDayMonth(rawDateDisplay)
-            ? `<span class="sunset-synthwave">${rawDateDisplay}</span>`
-            : `<span class="text-gray-200">${rawDateDisplay}</span>`;
-
           htmlContent = `
             ${imagesHTML ? `<div class="flex gap-4 justify-center flex-wrap bg-black/40 p-2.5 sm:p-3 rounded-xl border border-purple-950">${imagesHTML}</div>` : ""}
             <div class="grid grid-cols-2 gap-2.5 sm:gap-3 text-sm">
@@ -2332,7 +2252,7 @@
                 !hideDateSection
                   ? `<div class="bg-black/30 p-2.5 rounded-lg border border-purple-950/40 col-span-2 sm:col-span-1">
                 <span class="text-xs text-gray-400 block">วันที่สร้างไอดี</span>
-                <div>${modalDateHTML}</div>
+                <span class="text-gray-200">${item.full_date || item.date || "-"}</span>
               </div>
               <div class="bg-black/30 p-2.5 rounded-lg border border-purple-950/40 col-span-2 sm:col-span-1">
                 <span class="text-xs text-gray-400 block">จำนวนวัน</span>
